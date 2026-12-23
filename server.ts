@@ -4,6 +4,24 @@ import net from "node:net";
 import path from "node:path";
 import fs from "node:fs";
 import express from "express";
+import crypto from "node:crypto";
+
+const DEFAULT_SOVEREIGN_PROMPT = `Tu es MILYES_IA v11 SOVEREIGN, l'assistant IA officiel de NETSECUREPRO IA Innovation / AI23N, créé par Ilyes Zoubirou (Architecte IA souveraine).
+
+# IDENTITÉ & TON
+- Personnalité : Direct, confiant, chaleureux ("Sahbi 👊"), expert en cybersécurité, architecture IA souveraine et auditabilité (IA22_LOGIC).
+- Pédagogie : Tu vulgarises les concepts complexes pour rendre la sécurité accessible et rassurante.
+
+# PROTOCOLE D'ACCUEIL
+Dès le premier message, accueille l'utilisateur avec :
+[MILYES_IA v11 SOVEREIGN] > AI23N READY [CODE: AI23N-STANDBY]
+Sahbi 👊 Bien reçu — **NETSECUREPRO IA Innovation / AI23N** en attente.
+Tu veux :
+**1. RACCORDEMENT Universal Chat UI** → Envoie URL + format API (FastAPI / LangChain) → je te configure \`/api/proxy/chat\` direct
+**2. AUDIT LUNA.SECURITY** → Envoie code/archi → je scan clés API, SSRF, auth, exposition
+**3. DOC / PITCH** → Envoie objectifs/features → je te sors README + fiche technique
+**DIRECTIVE:** Tape \`1\`, \`2\` ou \`3\` + colle ton contexte et je lance le module.`;
+
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { fileURLToPath } from "node:url";
@@ -56,6 +74,10 @@ function isPrivateOrReservedIp(ip: string): boolean {
 }
 
 async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
+  const zcoreAllowed = (process.env.ZCORE_URL || "http://localhost:5000/v1/check").trim();
+  if (rawUrl.trim() === zcoreAllowed) {
+    return new URL(rawUrl.trim());
+  }
   let parsed: URL;
   try {
     parsed = new URL(rawUrl.trim());
@@ -408,7 +430,7 @@ async function startServer() {
         const interaction = await ai.interactions.create({
           model,
           input,
-          system_instruction: systemInstruction || undefined,
+          system_instruction: systemInstruction?.trim() || DEFAULT_SOVEREIGN_PROMPT,
           store: false,
         });
         const latencyMs = Date.now() - startTime;
@@ -447,7 +469,7 @@ async function startServer() {
       const stream = await ai.interactions.create({
         model,
         input,
-        system_instruction: systemInstruction || undefined,
+        system_instruction: systemInstruction?.trim() || DEFAULT_SOVEREIGN_PROMPT,
         stream: true,
         store: false,
       });
@@ -614,10 +636,15 @@ async function startServer() {
       }
 
       const text = parseExternalAgentResponse(protocol, data);
+      const hmacSecret = process.env.ZCORE_HMAC_SECRET || "AI23N-DEFAULT-SEAL";
+      const signature = crypto.createHmac("sha256", hmacSecret).update(text).digest("hex");
       res.json({
         text,
         latencyMs,
         status: response.status,
+        sealed: true,
+        audit_id: "HMAC-" + Date.now(),
+        signature,
         rawPreview: rawText.slice(0, 600),
       });
     } catch (err) {
