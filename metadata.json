@@ -1,0 +1,6 @@
+{
+  "name": "Universal Chat UI",
+  "description": "Interface universelle multi-agents pour dialoguer avec vos agents intelligents (LangChain, FastAPI, REST) avec contrôle des flux, logs et permissions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
